@@ -1,7 +1,6 @@
 const express = require('express');
 const path = require('path');
 const yts = require('yt-search');
-const ytdl = require('@distube/ytdl-core');
 const { getTracks } = require('spotify-url-info')(globalThis.fetch);
 
 const app = express();
@@ -14,21 +13,55 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 
-// 1. Reliable Song Search: GET /search?q=song+name
+// Helper: Fetch an active Audius API host dynamically
+async function getAudiusHost() {
+  try {
+    const res = await fetch('https://api.audius.co');
+    const json = await res.json();
+    const hosts = json?.data || [];
+    if (hosts.length) {
+      return hosts[Math.floor(Math.random() * hosts.length)];
+    }
+  } catch {}
+  return 'https://discoveryprovider.audius.co';
+}
+
+// Helper: Search Audius for direct MP3 stream URLs
+async function searchAudius(query, limit = 15) {
+  const host = await getAudiusHost();
+  const url = `${host}/v1/tracks/search?query=${encodeURIComponent(query)}&app_name=RetroCDWalkman`;
+  const res = await fetch(url);
+  if (!res.ok) return [];
+
+  const json = await res.json();
+  const tracks = json?.data || [];
+
+  return tracks.slice(0, limit).map(t => {
+    const secs = Number(t.duration) || 0;
+    const mins = Math.floor(secs / 60);
+    const remSecs = String(secs % 60).padStart(2, '0');
+
+    return {
+      id: t.id,
+      title: t.title || 'Untitled',
+      author: t.user?.name || 'Unknown Artist',
+      duration: secs ? `${mins}:${remSecs}` : '',
+      thumbnail: t.artwork?.['480x480'] || t.artwork?.['150x150'] || 'https://cdn-icons-png.flaticon.com/512/26/26365.png',
+      streamUrl: `${host}/v1/tracks/${t.id}/stream?app_name=RetroCDWalkman`
+    };
+  });
+}
+
+// 1. Song Search: GET /search?q=song+name
 app.get('/search', async (req, res) => {
   const query = req.query.q;
   if (!query) return res.status(400).json({ error: 'Missing query' });
 
   try {
-    const r = await yts(query);
-    const tracks = r.videos.slice(0, 12).map(v => ({
-      id: v.videoId,
-      title: v.title,
-      author: v.author.name,
-      duration: v.timestamp,
-      thumbnail: v.thumbnail,
-      streamUrl: `/stream?id=${v.videoId}`
-    }));
+    const tracks = await searchAudius(query, 15);
+    if (!tracks.length) {
+      return res.status(404).json({ error: 'No playable tracks found for that search.' });
+    }
     res.json({ tracks });
   } catch (err) {
     console.error('Search error:', err);
@@ -36,100 +69,51 @@ app.get('/search', async (req, res) => {
   }
 });
 
-// 2. Direct Background-Playable Audio Stream: GET /stream?id=VIDEO_ID
-app.get('/stream', async (req, res) => {
-  const videoId = req.query.id;
-  if (!videoId) return res.status(400).send('Missing video ID');
-
-  try {
-    const url = `https://www.youtube.com/watch?v=${videoId}`;
-    const info = await ytdl.getInfo(url);
-    const format = ytdl.chooseFormat(info.formats, {
-      quality: 'highestaudio',
-      filter: 'audioonly'
-    });
-
-    if (!format || !format.url) {
-      return res.status(404).send('No audio stream available');
-    }
-
-    // Forward Range headers so seeking & mobile background playback work smoothly
-    const headers = {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-    };
-    if (req.headers.range) {
-      headers.Range = req.headers.range;
-    }
-
-    const upstream = await fetch(format.url, { headers });
-    res.status(upstream.status);
-
-    ['content-type', 'content-length', 'content-range', 'accept-ranges'].forEach(h => {
-      const val = upstream.headers.get(h);
-      if (val) res.setHeader(h, val);
-    });
-
-    if (!upstream.body) return res.end();
-
-    const { Readable } = require('stream');
-    Readable.fromWeb(upstream.body).pipe(res);
-  } catch (err) {
-    console.error('Stream error:', err.message);
-    res.status(500).send('Stream failed');
-  }
-});
-
-// 3. Playlist Loader (YouTube or Spotify): GET /playlist?url=PLAYLIST_URL
+// 2. Playlist Loader (Spotify or YouTube playlist -> Audius MP3 streams): GET /playlist?url=...
 app.get('/playlist', async (req, res) => {
   const url = req.query.url;
   if (!url) return res.status(400).json({ error: 'Missing playlist URL' });
 
   try {
-    if (url.includes('youtube.com') || url.includes('youtu.be')) {
-      const listMatch = url.match(/[?&]list=([^&#]+)/);
-      if (!listMatch) return res.status(400).json({ error: 'Invalid YouTube playlist link' });
-
-      const playlist = await yts({ listId: listMatch[1] });
-      const tracks = playlist.videos.map(v => ({
-        id: v.videoId,
-        title: v.title,
-        author: v.author.name,
-        duration: v.timestamp,
-        thumbnail: v.thumbnail,
-        streamUrl: `/stream?id=${v.videoId}`
-      }));
-      return res.json({ name: playlist.title || 'YouTube Playlist', tracks });
-    }
+    let rawItems = [];
+    let playlistTitle = 'Imported Playlist';
 
     if (url.includes('spotify.com/playlist')) {
       const spotifyTracks = await getTracks(url);
-      const batch = spotifyTracks.slice(0, 30);
-
-      const matched = await Promise.all(
-        batch.map(async (item) => {
-          const artist = item.artist || (item.artists && item.artists[0]?.name) || '';
-          try {
-            const searchRes = await yts(`${item.name} ${artist} audio`);
-            const top = searchRes.videos[0];
-            if (!top) return null;
-            return {
-              id: top.videoId,
-              title: item.name,
-              author: artist || top.author.name,
-              duration: top.timestamp,
-              thumbnail: top.thumbnail,
-              streamUrl: `/stream?id=${top.videoId}`
-            };
-          } catch {
-            return null;
-          }
-        })
+      playlistTitle = 'Spotify Playlist';
+      rawItems = spotifyTracks.slice(0, 25).map(item => {
+        const artist = item.artist || (item.artists && item.artists[0]?.name) || '';
+        return `${item.name} ${artist}`.trim();
+      });
+    } else if (url.includes('youtube.com') || url.includes('youtu.be')) {
+      const listMatch = url.match(/[?&]list=([^&#]+)/);
+      if (!listMatch) return res.status(400).json({ error: 'Invalid YouTube playlist link' });
+      const ytPlaylist = await yts({ listId: listMatch[1] });
+      playlistTitle = ytPlaylist.title || 'YouTube Playlist';
+      rawItems = ytPlaylist.videos.slice(0, 25).map(v =>
+        v.title.replace(/\(Official.*?\)|\[Official.*?\]/gi, '').trim()
       );
-
-      return res.json({ name: 'Spotify Playlist', tracks: matched.filter(Boolean) });
+    } else {
+      return res.status(400).json({ error: 'Paste a valid Spotify or YouTube playlist link.' });
     }
 
-    res.status(400).json({ error: 'Paste a valid YouTube or Spotify playlist link.' });
+    const matched = await Promise.all(
+      rawItems.map(async (q) => {
+        try {
+          const results = await searchAudius(q, 1);
+          return results[0] || null;
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const tracks = matched.filter(Boolean);
+    if (!tracks.length) {
+      return res.status(404).json({ error: 'No matching audio streams found for this playlist.' });
+    }
+
+    res.json({ name: playlistTitle, tracks });
   } catch (err) {
     console.error('Playlist error:', err);
     res.status(500).json({ error: 'Could not load playlist. Make sure it is Public.' });
