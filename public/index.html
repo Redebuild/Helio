@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Retro CD Walkman</title>
+  <link rel="manifest" href="/manifest.json" />
   <style>
     :root {
       --bg: #141519;
@@ -52,8 +53,6 @@
       border-radius: 4px;
       font-size: 10px;
     }
-
-    /* Spinning CD Window */
     .disc-bay {
       position: relative;
       width: 210px;
@@ -71,10 +70,7 @@
       width: 186px;
       height: 186px;
       border-radius: 50%;
-      background: conic-gradient(
-        from 0deg,
-        #b8c6db, #f5f7fa, #9face6, #74ebd5, #acb6e5, #f5f7fa, #b8c6db
-      );
+      background: conic-gradient(from 0deg, #b8c6db, #f5f7fa, #9face6, #74ebd5, #acb6e5, #f5f7fa, #b8c6db);
       position: relative;
       display: flex;
       align-items: center;
@@ -84,12 +80,7 @@
       overflow: hidden;
     }
     .cd.playing { animation-play-state: running; }
-    .cd img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0.85;
-    }
+    .cd img { width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
     .cd::after {
       content: '';
       position: absolute;
@@ -99,11 +90,7 @@
       background: #141519;
       border: 6px solid rgba(255,255,255,0.65);
     }
-    @keyframes spin {
-      100% { transform: rotate(360deg); }
-    }
-
-    /* Retro LCD Screen */
+    @keyframes spin { 100% { transform: rotate(360deg); } }
     .lcd {
       background: var(--lcd-bg);
       color: var(--lcd-text);
@@ -119,33 +106,10 @@
       font-weight: bold;
       margin-bottom: 4px;
     }
-    .lcd-title {
-      font-size: 14px;
-      font-weight: bold;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .lcd-sub {
-      font-size: 12px;
-      opacity: 0.85;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 8px;
-    }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--lcd-text);
-      cursor: pointer;
-    }
-
-    /* Transport Controls */
-    .controls {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-    }
+    .lcd-title { font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lcd-sub { font-size: 12px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 8px; }
+    input[type="range"] { width: 100%; accent-color: var(--lcd-text); cursor: pointer; }
+    .controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
     .btn {
       background: #323744;
       color: var(--text);
@@ -156,24 +120,10 @@
       font-size: 14px;
       font-weight: bold;
       cursor: pointer;
-      transition: transform 0.05s;
     }
-    .btn:active {
-      transform: translateY(2px);
-      border-bottom-width: 2px;
-    }
-    .btn.primary {
-      background: var(--accent);
-      border-color: #ff8c61;
-      border-bottom-color: #9e3812;
-      color: #fff;
-    }
-
-    /* Search & Playlist Tabs */
-    .tabs {
-      display: flex;
-      gap: 8px;
-    }
+    .btn:active { transform: translateY(2px); border-bottom-width: 2px; }
+    .btn.primary { background: var(--accent); border-color: #ff8c61; border-bottom-color: #9e3812; color: #fff; }
+    .tabs { display: flex; gap: 8px; }
     .tab {
       flex: 1;
       padding: 8px;
@@ -185,15 +135,8 @@
       font-size: 12px;
       font-weight: bold;
     }
-    .tab.active {
-      background: #323744;
-      color: #fff;
-      border-color: var(--accent);
-    }
-    .input-row {
-      display: flex;
-      gap: 8px;
-    }
+    .tab.active { background: #323744; color: #fff; border-color: var(--accent); }
+    .input-row { display: flex; gap: 8px; }
     .input-row input {
       flex: 1;
       background: #121418;
@@ -213,15 +156,7 @@
       font-weight: bold;
       cursor: pointer;
     }
-
-    /* Track List */
-    .track-list {
-      max-height: 230px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+    .track-list { max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
     .track {
       display: flex;
       align-items: center;
@@ -233,51 +168,13 @@
       border: 1px solid transparent;
     }
     .track:hover { background: #262a34; }
-    .track.active {
-      border-color: var(--accent);
-      background: #2a2426;
-    }
-    .track img {
-      width: 40px;
-      height: 40px;
-      border-radius: 4px;
-      object-fit: cover;
-    }
-    .track-info {
-      flex: 1;
-      overflow: hidden;
-    }
-    .track-name {
-      font-size: 13px;
-      font-weight: bold;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .track-artist {
-      font-size: 11px;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .track-time {
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .status {
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      padding: 12px;
-    }
-    #yt-hidden {
-      position: fixed;
-      width: 1px;
-      height: 1px;
-      opacity: 0.01;
-      pointer-events: none;
-    }
+    .track.active { border-color: var(--accent); background: #2a2426; }
+    .track img { width: 40px; height: 40px; border-radius: 4px; object-fit: cover; }
+    .track-info { flex: 1; overflow: hidden; }
+    .track-name { font-size: 13px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-artist { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-time { font-size: 11px; color: var(--muted); }
+    .status { text-align: center; font-size: 12px; color: var(--muted); padding: 12px; }
   </style>
 </head>
 <body>
@@ -325,87 +222,58 @@
     </div>
   </div>
 
-  <div id="yt-hidden"><div id="player"></div></div>
+  <!-- Native HTML5 Audio Engine (Plays in background & when phone is locked) -->
+  <audio id="audioPlayer" preload="auto"></audio>
 
-  <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    let player;
+    const audio = document.getElementById('audioPlayer');
     let mode = 'search';
     let queue = [];
     let currentIndex = -1;
-    let timerInterval = null;
-    let userPaused = false;
 
-    function onYouTubeIframeAPIReady() {
-      player = new YT.Player('player', {
-        height: '10',
-        width: '10',
-        playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
-        events: {
-          onStateChange: onPlayerStateChange,
-          onError: () => nextTrack()
-        }
-      });
-    }
+    audio.addEventListener('playing', () => {
+      document.getElementById('cdDisc').classList.add('playing');
+      document.getElementById('playPauseBtn').textContent = 'PAUSE';
+      document.getElementById('lcdStatus').textContent = `TRACK ${String(currentIndex + 1).padStart(2, '0')} ▶`;
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+    });
 
-    function onPlayerStateChange(e) {
-      const cd = document.getElementById('cdDisc');
-      const btn = document.getElementById('playPauseBtn');
-      const status = document.getElementById('lcdStatus');
+    audio.addEventListener('pause', () => {
+      document.getElementById('cdDisc').classList.remove('playing');
+      document.getElementById('playPauseBtn').textContent = 'PLAY';
+      document.getElementById('lcdStatus').textContent = 'PAUSED ❚❚';
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+    });
 
-      if (e.data === YT.PlayerState.PLAYING) {
-        userPaused = false;
-        cd.classList.add('playing');
-        btn.textContent = 'PAUSE';
-        status.textContent = `TRACK ${String(currentIndex + 1).padStart(2, '0')} ▶`;
-        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
-        startTimer();
-      } else if (e.data === YT.PlayerState.PAUSED) {
-        cd.classList.remove('playing');
-        btn.textContent = 'PLAY';
-        status.textContent = 'PAUSED ❚❚';
-        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-        stopTimer();
-      } else if (e.data === YT.PlayerState.ENDED) {
-        cd.classList.remove('playing');
-        stopTimer();
-        nextTrack();
-      }
-    }
+    audio.addEventListener('ended', () => {
+      document.getElementById('cdDisc').classList.remove('playing');
+      nextTrack();
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration || isNaN(audio.duration)) return;
+      document.getElementById('seekBar').value = (audio.currentTime / audio.duration) * 100;
+      document.getElementById('lcdTimer').textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration)}`;
+    });
+
+    audio.addEventListener('error', () => {
+      document.getElementById('lcdStatus').textContent = 'STREAM ERR - SKIP';
+      setTimeout(() => nextTrack(), 1000);
+    });
 
     function updateMediaSession(track) {
       if (!('mediaSession' in navigator)) return;
-
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
         artist: track.author,
         album: 'Retro CD Walkman',
-        artwork: [
-          { src: track.thumbnail, sizes: '512x512', type: 'image/jpeg' }
-        ]
+        artwork: [{ src: track.thumbnail, sizes: '512x512', type: 'image/jpeg' }]
       });
-
-      navigator.mediaSession.setActionHandler('play', () => {
-        userPaused = false;
-        player.playVideo();
-      });
-      navigator.mediaSession.setActionHandler('pause', () => {
-        userPaused = true;
-        player.pauseVideo();
-      });
+      navigator.mediaSession.setActionHandler('play', () => audio.play());
+      navigator.mediaSession.setActionHandler('pause', () => audio.pause());
       navigator.mediaSession.setActionHandler('previoustrack', () => prevTrack());
       navigator.mediaSession.setActionHandler('nexttrack', () => nextTrack());
     }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && player && !userPaused && currentIndex !== -1) {
-        setTimeout(() => {
-          if (player.getPlayerState() !== YT.PlayerState.PLAYING && !userPaused) {
-            player.playVideo();
-          }
-        }, 300);
-      }
-    });
 
     function switchMode(newMode) {
       mode = newMode;
@@ -466,48 +334,43 @@
     }
 
     function playIndex(index) {
-      if (index < 0 || index >= queue.length || !player) return;
+      if (index < 0 || index >= queue.length) return;
       currentIndex = index;
-      userPaused = false;
       const track = queue[index];
 
       document.getElementById('lcdTitle').textContent = track.title;
       document.getElementById('lcdArtist').textContent = track.author;
-      document.getElementById('lcdStatus').textContent = 'LOADING...';
+      document.getElementById('lcdStatus').textContent = 'BUFFERING...';
 
       const art = document.getElementById('cdArt');
       art.src = track.thumbnail;
       art.style.display = 'block';
 
-      player.loadVideoById(track.id);
+      audio.src = track.streamUrl;
+      audio.play().catch(() => {
+        document.getElementById('lcdStatus').textContent = 'TAP PLAY ▶';
+      });
+
       updateMediaSession(track);
       renderQueue();
     }
 
     function togglePlay() {
-      if (!player || currentIndex === -1) {
+      if (currentIndex === -1) {
         if (queue.length) playIndex(0);
         return;
       }
-      const state = player.getPlayerState();
-      if (state === YT.PlayerState.PLAYING) {
-        userPaused = true;
-        player.pauseVideo();
-      } else {
-        userPaused = false;
-        player.playVideo();
-      }
+      if (audio.paused) audio.play();
+      else audio.pause();
     }
 
     function stopTrack() {
-      if (!player) return;
-      userPaused = true;
-      player.stopVideo();
+      audio.pause();
+      audio.currentTime = 0;
       document.getElementById('cdDisc').classList.remove('playing');
       document.getElementById('playPauseBtn').textContent = 'PLAY';
       document.getElementById('lcdStatus').textContent = 'STOPPED ■';
       document.getElementById('seekBar').value = 0;
-      stopTimer();
     }
 
     function nextTrack() {
@@ -518,27 +381,9 @@
       if (currentIndex - 1 >= 0) playIndex(currentIndex - 1);
     }
 
-    function startTimer() {
-      stopTimer();
-      timerInterval = setInterval(() => {
-        if (!player || !player.getDuration) return;
-        const cur = player.getCurrentTime() || 0;
-        const dur = player.getDuration() || 0;
-        if (dur > 0) {
-          document.getElementById('seekBar').value = (cur / dur) * 100;
-          document.getElementById('lcdTimer').textContent = `${fmt(cur)} / ${fmt(dur)}`;
-        }
-      }, 500);
-    }
-
-    function stopTimer() {
-      if (timerInterval) clearInterval(timerInterval);
-    }
-
     document.getElementById('seekBar').addEventListener('input', (e) => {
-      if (!player || !player.getDuration) return;
-      const dur = player.getDuration();
-      player.seekTo((e.target.value / 100) * dur, true);
+      if (!audio.duration || isNaN(audio.duration)) return;
+      audio.currentTime = (e.target.value / 100) * audio.duration;
     });
 
     function fmt(sec) {
@@ -555,4 +400,3 @@
   </script>
 </body>
 </html>
-        
