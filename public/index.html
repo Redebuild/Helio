@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Radio-active 📻</title>
+  <title>Retro CD Walkman</title>
   <style>
     :root {
       --bg: #141519;
@@ -334,6 +334,7 @@
     let queue = [];
     let currentIndex = -1;
     let timerInterval = null;
+    let userPaused = false;
 
     function onYouTubeIframeAPIReady() {
       player = new YT.Player('player', {
@@ -353,14 +354,17 @@
       const status = document.getElementById('lcdStatus');
 
       if (e.data === YT.PlayerState.PLAYING) {
+        userPaused = false;
         cd.classList.add('playing');
         btn.textContent = 'PAUSE';
         status.textContent = `TRACK ${String(currentIndex + 1).padStart(2, '0')} ▶`;
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
         startTimer();
       } else if (e.data === YT.PlayerState.PAUSED) {
         cd.classList.remove('playing');
         btn.textContent = 'PLAY';
         status.textContent = 'PAUSED ❚❚';
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
         stopTimer();
       } else if (e.data === YT.PlayerState.ENDED) {
         cd.classList.remove('playing');
@@ -368,6 +372,40 @@
         nextTrack();
       }
     }
+
+    function updateMediaSession(track) {
+      if (!('mediaSession' in navigator)) return;
+
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title,
+        artist: track.author,
+        album: 'Retro CD Walkman',
+        artwork: [
+          { src: track.thumbnail, sizes: '512x512', type: 'image/jpeg' }
+        ]
+      });
+
+      navigator.mediaSession.setActionHandler('play', () => {
+        userPaused = false;
+        player.playVideo();
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        userPaused = true;
+        player.pauseVideo();
+      });
+      navigator.mediaSession.setActionHandler('previoustrack', () => prevTrack());
+      navigator.mediaSession.setActionHandler('nexttrack', () => nextTrack());
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && player && !userPaused && currentIndex !== -1) {
+        setTimeout(() => {
+          if (player.getPlayerState() !== YT.PlayerState.PLAYING && !userPaused) {
+            player.playVideo();
+          }
+        }, 300);
+      }
+    });
 
     function switchMode(newMode) {
       mode = newMode;
@@ -409,7 +447,7 @@
         renderQueue();
         if (mode === 'playlist') playIndex(0);
       } catch (err) {
-        listEl.innerHTML = `<div class="status">Server error. Make sure server is running.</div>`;
+        listEl.innerHTML = `<div class="status">Server error. Please try again.</div>`;
       }
     }
 
@@ -430,6 +468,7 @@
     function playIndex(index) {
       if (index < 0 || index >= queue.length || !player) return;
       currentIndex = index;
+      userPaused = false;
       const track = queue[index];
 
       document.getElementById('lcdTitle').textContent = track.title;
@@ -441,6 +480,7 @@
       art.style.display = 'block';
 
       player.loadVideoById(track.id);
+      updateMediaSession(track);
       renderQueue();
     }
 
@@ -450,12 +490,18 @@
         return;
       }
       const state = player.getPlayerState();
-      if (state === YT.PlayerState.PLAYING) player.pauseVideo();
-      else player.playVideo();
+      if (state === YT.PlayerState.PLAYING) {
+        userPaused = true;
+        player.pauseVideo();
+      } else {
+        userPaused = false;
+        player.playVideo();
+      }
     }
 
     function stopTrack() {
       if (!player) return;
+      userPaused = true;
       player.stopVideo();
       document.getElementById('cdDisc').classList.remove('playing');
       document.getElementById('playPauseBtn').textContent = 'PLAY';
@@ -509,3 +555,4 @@
   </script>
 </body>
 </html>
+        
